@@ -10,13 +10,26 @@ source "${plugin_dir}/lib/utils.bash"
 
 mkdir -p "$ASDF_DOWNLOAD_PATH"
 
-release_file="$ASDF_DOWNLOAD_PATH/$TOOL_NAME-$ASDF_INSTALL_VERSION.tar.gz"
+# Download the release asset. download_release tries the asset naming schemes
+# used over the years and prints the path of the downloaded file (the
+# extension depends on the scheme that matched: tar.gz or zip).
+release_file=$(download_release "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH")
 
-# Download tar.gz file to the download directory
-download_release "$ASDF_INSTALL_VERSION" "$release_file"
+# Extract the archive into the download directory
+case "$release_file" in
+*.zip)
+	unzip -o "$release_file" -d "$ASDF_DOWNLOAD_PATH" ||
+		fail "Could not extract $release_file"
+	;;
+*.tar.gz)
+	tar -xzf "$release_file" -C "$ASDF_DOWNLOAD_PATH" ||
+		fail "Could not extract $release_file"
+	;;
+esac
 
-# Extract contents of tar.gz file into the download directory
-tar -xzf "$release_file" -C "$ASDF_DOWNLOAD_PATH" || fail "Could not extract $release_file"
-
-# Remove the tar.gz file since we don't need to keep it
+# Remove the archive since we don't need to keep it
 rm "$release_file"
+
+# Sanity check: the archive must contain the rosa binary at its root.
+[ -f "${ASDF_DOWNLOAD_PATH}/${TOOL_NAME}" ] ||
+	fail "Expected ${ASDF_DOWNLOAD_PATH}/${TOOL_NAME} to exist in the downloaded release."

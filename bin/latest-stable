@@ -14,16 +14,17 @@ if [ -n "${GITHUB_API_TOKEN:-}" ]; then
 	curl_opts=("${curl_opts[@]}" -H "Authorization: token $GITHUB_API_TOKEN")
 fi
 
-# curl of REPO/releases/latest is expected to be a 302 to another URL
-# when no releases redirect_url="REPO/releases"
-# when there are releases redirect_url="REPO/releases/tag/v<VERSION>"
-redirect_url=$(curl "${curl_opts[@]}" "$GH_REPO/releases/latest" | sed -n -e "s|^location: *||p" | sed -n -e "s|\r||p")
-version=
-printf "redirect url: %s\n" "$redirect_url" >&2
-if [[ "$redirect_url" == "$GH_REPO/releases" ]]; then
-	version="$(list_all_versions | sort_versions | xargs echo | tail -n1)"
+# curl of REPO/releases/latest is expected to return a 302 whose location
+# header points to the latest stable release tag: REPO/releases/tag/v<VERSION>.
+# When the repository has no releases there is no redirect and no header.
+redirect_url=$(curl "${curl_opts[@]}" "$GH_REPO/releases/latest" |
+	awk 'tolower($1) == "location:" { sub(/\r$/, "", $2); print $2 }')
+
+if [ -n "$redirect_url" ]; then
+	version="${redirect_url##*/}" # .../tag/v1.2.68 -> v1.2.68
+	version="${version#v}"
 else
-	version="$(printf "%s\n" "$redirect_url" | sed 's|.*/tag/v||')"
+	version="$(list_all_versions | sort_versions | tail -n1)"
 fi
 
 printf "%s\n" "$version"

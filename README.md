@@ -16,7 +16,7 @@
 
 # Dependencies
 
-- `bash`, `curl`, `tar`, `uname`: generic POSIX utilities.
+- `bash`, `curl`, `tar`, `unzip`, `uname`: generic POSIX utilities.
 
 # Install
 
